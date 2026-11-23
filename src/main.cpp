@@ -36,40 +36,86 @@ int main()
         return 1;
     };
 
-    //mit accept auf eine anfrage warten
-    SOCKET client_fd = accept(server_fd, nullptr, nullptr);
-    if ( client_fd == SOCKET_ERROR) 
+    while (true)
     {
-        std::cerr << "Accept ERROR: " << WSAGetLastError() << '\n';
-        closesocket(server_fd);
-        WSACleanup();
-        return 1;
+        //mit accept auf eine anfrage warten
+        SOCKET client_fd = accept(server_fd, nullptr, nullptr);
+        if ( client_fd == SOCKET_ERROR) 
+        {
+            std::cerr << "Accept ERROR: " << WSAGetLastError() << '\n';
+            closesocket(client_fd);
+            continue;
+        };
+
+        //Buffer anlegen -> liegt im Stack
+        std::array<char, 4096> buffer{};
+
+        //Daten aus Netzwerk-Puffer holen
+        int bytes_received = recv(client_fd, buffer.data(), static_cast<int>(buffer.size()) -1, 0);
+
+        //Body bereits per Default anlegen
+        std::string body = "<h1>C++ Server Response!</h1>";
+        std::string response_code = "HTTP/1.1 200 OK\r\n";
+
+        if (bytes_received > 0) 
+        {
+            //Pointer auf buffer mit string_view
+            std::string_view request(buffer.data(), static_cast<size_t>(bytes_received));
+
+            //Für GET Pfad nur auf erste Zeile von der Request gehen
+            size_t line_end = request.find("\r\n");
+            std::string_view first_line = request.substr(0, line_end);
+
+            //Erster Space direkt nach GET finden
+            size_t first_space = first_line.find(' ');
+            //Zweiter Space nach dem Pfad finden
+            size_t second_space = first_line.find(' ', first_space + 1);
+
+            //Prüfen das eine Position gefunden wurde
+            if (first_space == std::string_view::npos || second_space == std::string_view::npos)
+            {
+                //Kaputte Request
+                closesocket(client_fd);
+                continue;
+            };
+
+            //Pfad ausschneiden
+            std::string_view path = first_line.substr(first_space + 1, second_space - (first_space + 1));
+
+            if (path =="/about")
+            {
+                body = "<h1>Ueber mich</h1>";
+            }
+            else if (path == "/")
+            {
+                body = "<h1>Start</h1>";
+            }
+            else
+            {
+                body = "<h1>404 - Seite nicht gefunden</h1>";
+                response_code = "HTTP/1.1 404 Not Found\r\n";
+            };
+
+            std::string response = 
+            response_code +
+            "Content-Type: text/html; charset=utf-8\r\n"
+            "Content-Length: " + std::to_string(body.size()) + "\r\n"
+            "Connection: close\r\n"
+            "\r\n" +
+            body;
+
+            //Response Senden
+            send(client_fd, response.data(), static_cast<int>(response.size()), 0);
+
+        };
+
+        
+       
+
+        closesocket(client_fd);
     };
-
-    //Buffer anlegen
-    std::array<char, 4096> buffer{};
-
-    //Daten aus Netzwerk-Puffer holen
-    int bytes_received = recv(client_fd, buffer.data(), static_cast<int>(buffer.size()) -1, 0);
-
-    if (bytes_received > 0) 
-    {
-        std::cout << buffer.data();
-    };
-
-    std::string body = "<h1>C++ Server Response!</h1>";
-    std::string response = 
-        "HTTP/1.1 200 OK\r\n"
-        "Content-Type: text/html; charset=utf-8\r\n"
-        "Content-Length: " + std::to_string(body.size()) + "\r\n"
-        "Connection: close\r\n"
-        "\r\n" +
-        body;
-
-    //Response Senden
-    send(client_fd, response.data(), static_cast<int>(response.size()), 0);
-
-    closesocket(client_fd);
+    
+    //Wird zurzeit nie erreicht
     closesocket(server_fd);
     WSACleanup();
 }
