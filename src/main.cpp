@@ -4,6 +4,11 @@
 #include <array>
 #include <stdexcept>
 #include <winsock2.h>
+#include <filesystem>
+#include <fstream>
+#include <sstream>
+
+namespace fs = std::filesystem;
 
 int main()
 {
@@ -15,7 +20,7 @@ int main()
     
     sockaddr_in server_addr{};
     server_addr.sin_family = AF_INET;
-    server_addr.sin_port = htons(8080);
+    server_addr.sin_port = htons(80);
     server_addr.sin_addr.s_addr = INADDR_ANY;
 
     //Socket zu IP und Port zuweisen
@@ -82,13 +87,29 @@ int main()
             //Pfad ausschneiden
             std::string_view path = first_line.substr(first_space + 1, second_space - (first_space + 1));
 
-            if (path =="/about")
+            //Path Traversel verhindern
+            if (path.find("..") != std::string_view::npos) 
             {
-                body = "<h1>Ueber mich</h1>";
+                body = "<h1>403 - Forbidden</h1>";
+                response_code = "HTTP/1.1 403 Forbidden\r\n";
+            };
+
+            if (path == "/") 
+            {
+                path = "/index.html";
             }
-            else if (path == "/")
+
+            //Erstes slash abschneiden
+            fs::path file_path = fs::path("www") / path.substr(1);
+
+            if (fs::exists(file_path) && fs::is_regular_file(file_path))
             {
-                body = "<h1>Start</h1>";
+                std::ifstream file(file_path, std::ios::binary);
+                std::ostringstream ss;
+                ss << file.rdbuf();
+
+                body = ss.str();
+                response_code = "HTTP/1.1 200 OK\r\n";
             }
             else
             {
