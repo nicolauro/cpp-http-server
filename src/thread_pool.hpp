@@ -11,7 +11,91 @@
 
 class ThreadPool
 {
-    std::queue<Socket> sockets;
+    private:
+    //auf std::queue<Socket> umbauen
+        std::queue<std::function<void()>> tasks_;
+        std::vector<std::thread> workers_;
 
+        //wird gebraucht das nicht mehrere threads aufsmal tasks_ bedienen
+        std::mutex queue_mutex_;
+        std::condition_variable condition_;
+        bool stop_ = false;
+
+    public:
+        //size_t vorzeichenlose ganzzahl
+        explicit ThreadPool (size_t num_threads)
+        {
+            for (size_t i = 0; i < num_threads; ++i)
+            {
+                //lambda --> anonyme funktion -> [ Capture ] ( Parameter ) { Code }
+                workers_.emplace_back([this]{
+                    while (true) {
+                        std::function<void()> task;
+
+                        //dieser bereich dient das lock am ende automatisch aufgelöst wird durch den destructor
+                        {
+                            //queue_mutex_ locken 
+                            std::unique_lock<std::mutex> lock(queue_mutex_);
+
+                            condition_.wait(lock, [this]{
+                                return stop_ || !tasks_.empty();
+                            });
+
+                            if (stop_ && tasks_.empty())
+                            {
+                                return;
+                            }
+
+                            //erste task aus warteschlange nehmen
+                            task = std::move(tasks_.front());
+                            //pop löscht die task aus der warteschlange
+                            tasks_.pop();
+
+                        }// lock wird freigegeben
+
+                        task(); //http request abarbeiten
+                    }
+                });
+            }
+        }
+
+
+
+        //neue aufgabe in warteschlange
+        void enqueue(std::function<void()> task) 
+        {
+            {
+                //queue_mutex_ locken 
+                std::lock_guard<std::mutex> lock(queue_mutex_);
+                //neue aufgabe anfügen
+                tasks_.push(std::move(task));
+            }
+            condition_.notify_one();
+        }
+
+
+
+        //destructor, alle threads schliessen
+        ~ThreadPool(){
+            {
+                //queue_mutex_ locken 
+                std::lock_guard<std::mutex> lock(queue_mutex_);
+                stop_ = true;
+            }
+            condition_.notify_all(); //alle schlafenden worker aufwecken damit while(true) durchlaufen wird
+
+            for(std::thread& worker : workers_)
+            {
+                //joinable prüft ob der thread noch läuft und das nicht schon ein join() auf den thread wartet. darf nur eines aufsmal
+                if (worker.joinable())
+                {
+                    worker.join(); //warten bis alle worker fertig sind, also in der while(true) ein return kam
+                }
+            }
+        }
+
+
+    //Maximale anfragenanzahl einbauen
+    //if (tasks_.size() >= 1000) -> 503 Service Unavailable
 
 };
