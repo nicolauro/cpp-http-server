@@ -61,9 +61,15 @@ class ThreadPool
 
 
 
-        //neue aufgabe in warteschlange
-        void enqueue(std::function<void()> task) 
+        //neue aufgabe in warteschlange --> falls überschritten gibt -1 zurück, nodiscard zwingt den return wert zu verwenden
+        [[nodiscard]] int enqueue(std::function<void()> task) 
         {
+            //maximale anfragenanzahl
+            if (tasks_.size() > 1000)
+            {
+                return -1;
+            }
+
             {
                 //queue_mutex_ locken 
                 std::lock_guard<std::mutex> lock(queue_mutex_);
@@ -71,6 +77,7 @@ class ThreadPool
                 tasks_.push(std::move(task));
             }
             condition_.notify_one();
+            return 1;
         }
 
 
