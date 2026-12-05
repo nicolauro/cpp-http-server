@@ -87,6 +87,44 @@ class Basics
             return *this;
         }
 
+        /*
+            & -> lvalues
+            && -> rvalues -> temp -> Basics(10) und nicht a = Basics(10)
+            : --> initialisierung
+            MOVE constructor
+            Basics b = std::move(a); //std::move(a) == static_cast<Basics&&>(a) -> ein ein cast
+            hier kein new 
+            
+            Puffer c = std::move(a);
+        */
+        Basics(Basics&& other) noexcept : daten{other.daten}, groesse{other.groesse}
+        {
+            other.daten = nullptr; //wichtig den pointer wegnehmen sonst wird der pointer im destructor gelöscht, auch vom verschobenen objekt
+            other.groesse = 0;
+        }
+
+
+        /*
+            move assignment operator
+            unterschied zu obigen move constructor: objekt wurde bereits initialsiert 
+
+            b = std::move(a);
+        */
+        Basics& operator=(Basics&& other) noexcept
+        {
+            if (this == &other) return *this;
+
+            delete[] daten;
+            daten = other.daten;
+            groesse = other.groesse;
+
+            other.daten = nullptr;
+            other.groesse = 0;
+            return *this;
+        }
+
+
+
 
 
     int main()

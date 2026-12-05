@@ -9,6 +9,7 @@
 #include <sstream>
 #include <utility>
 #include "socket.hpp"
+#include "thread_pool.hpp"
 #include <thread>
 
 namespace fs = std::filesystem;
@@ -129,6 +130,11 @@ int main()
         return 1;
     };
 
+
+    //thread pool -> erster parameter wie viele threads laufen können
+    ThreadPool pool(std::thread::hardware_concurrency(), handle_client);
+
+
     while (true)
     {
         //mit accept auf eine anfrage warten
@@ -139,11 +145,12 @@ int main()
             continue;
         };
 
-        //neuer thread für client
-        std::thread worker(handle_client, std::move(client_socket));
-
-        //thread entkoppeln
-        worker.detach();
+        //client_socket an threadpool übergabe und als aufgabe anhängen
+        if(pool.enqueue(std::move(client_socket)) != 1)
+        {
+            std::cerr << "zu viele anfragen bereits" << '\n';
+            continue;
+        };
        
     };
     

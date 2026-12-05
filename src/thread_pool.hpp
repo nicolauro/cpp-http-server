@@ -13,7 +13,7 @@ class ThreadPool
 {
     private:
     //auf std::queue<Socket> umbauen
-        std::queue<std::function<void()>> tasks_;
+        std::queue<Socket> tasks_;
         std::vector<std::thread> workers_;
 
         //wird gebraucht das nicht mehrere threads aufsmal tasks_ bedienen
@@ -23,14 +23,14 @@ class ThreadPool
 
     public:
         //size_t vorzeichenlose ganzzahl
-        explicit ThreadPool (size_t num_threads)
+        explicit ThreadPool (size_t num_threads, std::function<void(Socket)> handler)
         {
             for (size_t i = 0; i < num_threads; ++i)
             {
                 //lambda --> anonyme funktion -> [ Capture ] ( Parameter ) { Code }
-                workers_.emplace_back([this]{
+                workers_.emplace_back([this, handler]{
                     while (true) {
-                        std::function<void()> task;
+                        Socket client_socket; //invalid_socket hier
 
                         //dieser bereich dient das lock am ende automatisch aufgelöst wird durch den destructor
                         {
@@ -47,13 +47,13 @@ class ThreadPool
                             }
 
                             //erste task aus warteschlange nehmen
-                            task = std::move(tasks_.front());
+                            client_socket = std::move(tasks_.front());
                             //pop löscht die task aus der warteschlange
                             tasks_.pop();
 
                         }// lock wird freigegeben
 
-                        task(); //http request abarbeiten
+                        handler(std::move(client_socket)); //http request abarbeiten
                     }
                 });
             }
@@ -62,7 +62,7 @@ class ThreadPool
 
 
         //neue aufgabe in warteschlange --> falls überschritten gibt -1 zurück, nodiscard zwingt den return wert zu verwenden
-        [[nodiscard]] int enqueue(std::function<void()> task) 
+        [[nodiscard]] int enqueue(Socket client_socket) 
         {
             //maximale anfragenanzahl
             if (tasks_.size() > 1000)
@@ -74,7 +74,7 @@ class ThreadPool
                 //queue_mutex_ locken 
                 std::lock_guard<std::mutex> lock(queue_mutex_);
                 //neue aufgabe anfügen
-                tasks_.push(std::move(task));
+                tasks_.push(std::move(client_socket));
             }
             condition_.notify_one();
             return 1;
