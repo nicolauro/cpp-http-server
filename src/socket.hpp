@@ -24,6 +24,15 @@ class Socket
             }
         }
 
+        //close
+        void close(){
+            if (handle_ != INVALID_SOCKET)
+            {
+                closesocket(handle_);
+                handle_ = INVALID_SOCKET;
+            }
+        }
+
         //kopieren verboten
         Socket (const Socket&) = delete;
         Socket& operator=(const Socket&) = delete;
@@ -38,10 +47,7 @@ class Socket
         {
             if ( this != &other)
             {
-                if(handle_ != INVALID_SOCKET)
-                {
-                    closesocket(handle_);
-                }
+                close();
                 handle_ = std::exchange(other.handle_, INVALID_SOCKET);
             }
             return *this;

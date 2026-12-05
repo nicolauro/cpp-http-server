@@ -11,6 +11,8 @@
 #include "socket.hpp"
 #include "thread_pool.hpp"
 #include <thread>
+#include <atomic>
+#include <csignal>
 
 namespace fs = std::filesystem;
 
@@ -95,6 +97,22 @@ void handle_client(Socket client_socket)
 };
 
 
+std::atomic<bool> g_running{true};
+Socket* g_listen_socket = nullptr;
+
+void handle_signal(int signal)
+{
+    if (signal == SIGINT)
+    {
+        g_running = false;
+
+        if (g_listen_socket)
+        {
+            g_listen_socket->close();
+        }
+    }
+}
+
 
 int main()
 {
@@ -108,6 +126,10 @@ int main()
         WSACleanup();
         return 1;
     }
+
+    g_listen_socket = &server_socket;
+    //wenn signlas SIGINT ist wird handle_signal aufgerufen
+    std::signal(SIGINT, handle_signal);
 
     sockaddr_in server_addr{};
     server_addr.sin_family = AF_INET;
@@ -135,12 +157,17 @@ int main()
     ThreadPool pool(std::thread::hardware_concurrency(), handle_client);
 
 
-    while (true)
+    while (g_running)
     {
         //mit accept auf eine anfrage warten
         Socket client_socket(accept(server_socket.get(), nullptr, nullptr));
-        if (!client_socket == SOCKET_ERROR) 
+        if (!client_socket) 
         {
+            if(!g_running)
+            {
+                break;
+            }
+
             std::cerr << "Accept ERROR: " << WSAGetLastError() << '\n';
             continue;
         };
@@ -154,6 +181,6 @@ int main()
        
     };
     
-    //Wird zurzeit nie erreicht
+    g_listen_socket = nullptr;
     WSACleanup();
 }
