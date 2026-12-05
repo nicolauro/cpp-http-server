@@ -17,8 +17,9 @@ A lightweight, multithreaded HTTP/1.1 web server built from scratch in **Modern 
 │   ├── main.cpp           # Server loop, signal handling (Ctrl+C) & request handling
 │   ├── socket.hpp         # Move-only RAII wrapper for Windows Sockets
 │   ├── thread_pool.hpp    # Multithreaded worker pool using std::queue<Socket>
-│   └── basics.html        # Personal C++ refresh
+│   └── basics.hpp         # Personal C++ refresh
 ├── www/
+│   │── about.html         # Static web assets (pls respect my dead relationship to html/css lol)
 │   └── index.html         # Static web assets
 └── README.md
 ```
