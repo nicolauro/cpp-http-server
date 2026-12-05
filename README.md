@@ -8,7 +8,7 @@ A lightweight, multithreaded HTTP/1.1 web server built from scratch in **Modern 
 * **Custom C++20 Thread Pool:** Fixed pool of worker threads (`std::thread::hardware_concurrency()`) coordinated via `std::mutex` and `std::condition_variable`. The task queue stores `std::queue<Socket>` directly to eliminate `std::function` heap allocations.
 * **Graceful Shutdown:** Clean handling of `SIGINT` (`Ctrl+C`) using `<csignal>` and `std::atomic<bool>`. Active HTTP responses finish sending before worker threads join (`join()`).
 * **Static File Serving:** Serves local files from the `www/` directory with proper HTTP status codes (`200 OK`, `404 Not Found`).
-* **Basics class. Just a personal refresh for the C++ basics. 
+* **Basics class**. Just a personal refresh for the C++ basics. 
 
 ## Project Structure
 
