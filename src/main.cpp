@@ -96,7 +96,7 @@ void handle_client(Socket client_socket)
     };
 };
 
-
+//atomic verbietet den wert vom bool einmalig in den cache zu laden
 std::atomic<bool> g_running{true};
 Socket* g_listen_socket = nullptr;
 
