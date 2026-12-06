@@ -29,7 +29,7 @@ inline void log_msg(LogLevel level, std::string_view message)
     std::tm local_tm{};
 
     #ifdef _WIN32
-        localtime_s(&local_tm, &now_time); //Windows
+        localtime_s(&local_tm, &now_time); //Windows, DataRace safe function, because multi threads
     #else
         localtime_r(&now_time, &local_tm); //Linux, macOS
     #endif
@@ -47,6 +47,7 @@ inline void log_msg(LogLevel level, std::string_view message)
 
     std::string formatted = oss.str();
 
+    //mutex only for output
     static std::mutex log_mutex;
     std::lock_guard<std::mutex> lock(log_mutex);
 

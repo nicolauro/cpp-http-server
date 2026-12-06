@@ -10,6 +10,7 @@
 #include <utility>
 #include "socket.hpp"
 #include "thread_pool.hpp"
+#include "logger.hpp"
 #include <thread>
 #include <atomic>
 #include <csignal>
@@ -75,11 +76,13 @@ void handle_client(Socket client_socket)
 
             body = ss.str();
             response_code = "HTTP/1.1 200 OK\r\n";
+            log_info(std::string(first_line) + " -> 200 OK");
         }
         else
         {
             body = "<h1>404 - Seite nicht gefunden</h1>";
             response_code = "HTTP/1.1 404 Not Found\r\n";
+            log_warn(std::string(first_line) + " -> 404 Not Found");
         };
 
         std::string response = 
@@ -97,6 +100,7 @@ void handle_client(Socket client_socket)
 };
 
 //atomic verbietet den wert vom bool einmalig in den cache zu laden
+//somit muss die while loop im main bei jedem durchlauf g_running neu auslesen, sonst wäre es quasi while(true)
 std::atomic<bool> g_running{true};
 Socket* g_listen_socket = nullptr;
 
@@ -152,6 +156,8 @@ int main()
         return 1;
     };
 
+    log_info("Server gestartet auf http://localhost:8080 (Ctrl+C zum Beenden)");
+
 
     //thread pool -> erster parameter wie viele threads laufen können
     ThreadPool pool(std::thread::hardware_concurrency(), handle_client);
@@ -165,6 +171,7 @@ int main()
         {
             if(!g_running)
             {
+                log_info("Shutdown-Signal empfangen. Warte auf laufende Worker-Threads...");
                 break;
             }
 
@@ -175,7 +182,7 @@ int main()
         //client_socket an threadpool übergabe und als aufgabe anhängen
         if(pool.enqueue(std::move(client_socket)) != 1)
         {
-            std::cerr << "zu viele anfragen bereits" << '\n';
+            log_warn("To many requests");
             continue;
         };
        

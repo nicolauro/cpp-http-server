@@ -37,7 +37,7 @@ class ThreadPool
                             //queue_mutex_ locken 
                             std::unique_lock<std::mutex> lock(queue_mutex_);
 
-                            condition_.wait(lock, [this]{
+                            condition_.wait(lock, [this] {
                                 return stop_ || !tasks_.empty();
                             });
 
@@ -64,15 +64,17 @@ class ThreadPool
         //neue aufgabe in warteschlange --> falls überschritten gibt -1 zurück, nodiscard zwingt den return wert zu verwenden
         [[nodiscard]] int enqueue(Socket client_socket) 
         {
-            //maximale anfragenanzahl
-            if (tasks_.size() > 1000)
             {
-                return -1;
-            }
-
-            {
+                //alls erst locken damit kein datarace entsteht
                 //queue_mutex_ locken 
                 std::lock_guard<std::mutex> lock(queue_mutex_);
+
+                 //server am herunterfahren oder maximale anfragenanzahl
+                if (stop_ || tasks_.size() >= 1000)
+                {
+                    return -1;
+                }
+
                 //neue aufgabe anfügen
                 tasks_.push(std::move(client_socket));
             }

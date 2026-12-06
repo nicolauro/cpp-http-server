@@ -1,6 +1,7 @@
 #pragma once
 #include <winsock2.h>
 #include <utility>
+#include "logger.hpp"
 
 class Socket 
 {
