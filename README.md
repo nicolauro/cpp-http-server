@@ -7,6 +7,7 @@ A lightweight, multithreaded HTTP/1.1 web server built from scratch in **Modern 
 * **RAII Resource Management:** Custom move-only `Socket` and Winsock wrappers ensure deterministic cleanup of OS handles and memory across all execution paths—including errors and shutdowns.
 * **Custom C++20 Thread Pool:** Fixed pool of worker threads (`std::thread::hardware_concurrency()`) coordinated via `std::mutex` and `std::condition_variable`. The task queue stores `std::queue<Socket>` directly to eliminate `std::function` heap allocations.
 * **Graceful Shutdown:** Clean handling of `SIGINT` (`Ctrl+C`) using `<csignal>` and `std::atomic<bool>`. Active HTTP responses finish sending before worker threads join (`join()`).
+* **Thread-Safe Structured Logging:** Lock-minimized console logger (`logger.hpp`) with severity levels (`INFO`, `WARN`, `ERROR`), worker thread IDs, and thread-safe timestamps (`localtime_s` / `localtime_r`) formatted outside the mutex critical section.
 * **Static File Serving:** Serves local files from the `www/` directory with proper HTTP status codes (`200 OK`, `404 Not Found`).
 * **Basics class**. Just a personal refresh for the C++ basics. 
 
@@ -17,6 +18,7 @@ A lightweight, multithreaded HTTP/1.1 web server built from scratch in **Modern 
 │   ├── main.cpp           # Server loop, signal handling (Ctrl+C) & request handling
 │   ├── socket.hpp         # Move-only RAII wrapper for Windows Sockets
 │   ├── thread_pool.hpp    # Multithreaded worker pool using std::queue<Socket>
+│   ├── logger.hpp         # Thread-safe structured console logger
 │   └── basics.hpp         # Personal C++ refresh
 ├── www/
 │   │── about.html         # Static web assets (pls respect my dead relationship to html/css lol)
