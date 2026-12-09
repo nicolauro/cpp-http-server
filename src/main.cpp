@@ -8,9 +8,14 @@
 #include <fstream>
 #include <sstream>
 #include <utility>
+
 #include "socket.hpp"
 #include "thread_pool.hpp"
 #include "logger.hpp"
+#include "metrics.hpp"
+#include "router.hpp"
+#include "api/status_api.hpp"
+
 #include <thread>
 #include <atomic>
 #include <csignal>
@@ -52,6 +57,20 @@ void handle_client(Socket client_socket)
 
         //Pfad ausschneiden
         std::string_view path = first_line.substr(first_space + 1, second_space - (first_space + 1));
+
+        //api
+        /*if (auto json_body = router.dispatch_get(path); json_body.has_value())
+        {
+            
+            response_code = "HTTP/1.1 404 Not Found\r\n";
+            "Content-Type: application/json\r\n"
+            "Content-Length: {}\r\n"
+            "Connection: close\r\n\r\n{}",
+            json_body->size(),
+            *json_body
+            
+            log_info("GET " + std::string(path) + " -> 200 OK (API)");
+        }*/
 
         //Path Traversel verhindern
         if (path.find("..") != std::string_view::npos) 
@@ -122,6 +141,11 @@ int main()
 {
     WSADATA wsa;
     int result = WSAStartup(MAKEWORD(2, 2), &wsa); //Winsock Version 2.2
+
+    ServerMetrics metrics;
+    Router router;
+
+    api::register_status_routes(router, metrics);
 
     //AF_INET = IPv4, SOCK_STREAM = TCP, 0 = Default protocol for TCP -->Netzwerkschnittstelle
     Socket server_socket(socket(AF_INET, SOCK_STREAM, 0));

@@ -16,6 +16,7 @@ class Router
             get_routes_[std::move(path)] = std::move(handler);
         }
 
+        //gibt json body zurück falls route passt, sonst nullopt
         std::optional<std::string> dispatch_get(std::string_view path) const {
             auto it = get_routes_.find(std::string(path));
             if (it != get_routes_.end())

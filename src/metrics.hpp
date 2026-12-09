@@ -20,6 +20,7 @@ struct ServerMetrics
 };
 
 
+//zählt aktive verbindungen
 class ConnectionGuard
 {
     private:

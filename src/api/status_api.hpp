@@ -7,6 +7,7 @@
 
 namespace api
 {
+    //routen speichern
     inline void register_status_routes(Router& router, const ServerMetrics& metrics)
     {
         router.get("/api/status", [&metrics](){
