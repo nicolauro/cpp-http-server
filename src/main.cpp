@@ -22,8 +22,11 @@
 
 namespace fs = std::filesystem;
 
-void handle_client(Socket client_socket)
+void handle_client(Socket client_socket, const Router& router, ServerMetrics& metrics)
 {
+    //register new client request
+    ConnectionGuard conn_guard(metrics);
+
     //Buffer anlegen -> liegt im Stack
     std::array<char, 4096> buffer{};
 
@@ -38,6 +41,8 @@ void handle_client(Socket client_socket)
     {
         //Pointer auf buffer mit string_view
         std::string_view request(buffer.data(), static_cast<size_t>(bytes_received));
+
+        std::string response;
 
         //Für GET Pfad nur auf erste Zeile von der Request gehen
         size_t line_end = request.find("\r\n");
@@ -58,53 +63,63 @@ void handle_client(Socket client_socket)
         //Pfad ausschneiden
         std::string_view path = first_line.substr(first_space + 1, second_space - (first_space + 1));
 
-        //api
-        /*if (auto json_body = router.dispatch_get(path); json_body.has_value())
-        {
-            
-            response_code = "HTTP/1.1 404 Not Found\r\n";
-            "Content-Type: application/json\r\n"
-            "Content-Length: {}\r\n"
-            "Connection: close\r\n\r\n{}",
-            json_body->size(),
-            *json_body
-            
-            log_info("GET " + std::string(path) + " -> 200 OK (API)");
-        }*/
-
         //Path Traversel verhindern
         if (path.find("..") != std::string_view::npos) 
         {
             body = "<h1>403 - Forbidden</h1>";
             response_code = "HTTP/1.1 403 Forbidden\r\n";
-        };
-
-        if (path == "/") 
-        {
-            path = "/index.html";
-        }
-
-        //Erstes slash abschneiden
-        fs::path file_path = fs::path("www") / path.substr(1);
-
-        if (fs::exists(file_path) && fs::is_regular_file(file_path))
-        {
-            std::ifstream file(file_path, std::ios::binary);
-            std::ostringstream ss;
-            ss << file.rdbuf();
-
-            body = ss.str();
-            response_code = "HTTP/1.1 200 OK\r\n";
-            log_info(std::string(first_line) + " -> 200 OK");
         }
         else
         {
-            body = "<h1>404 - Seite nicht gefunden</h1>";
-            response_code = "HTTP/1.1 404 Not Found\r\n";
-            log_warn(std::string(first_line) + " -> 404 Not Found");
+            //api check
+            if (auto json_body = router.dispatch_get(path); json_body.has_value())
+            {
+                
+                response = std::format(
+                "HTTP/1.1 200 OK\r\n"
+                "Content-Type: application/json\r\n"
+                "Content-Length: {}\r\n"
+                "Connection: close\r\n\r\n{}",
+                json_body->size(),
+                *json_body
+                );
+                
+                log_info("GET " + std::string(path) + " -> 200 OK (API)");
+                send(client_socket.get(), response.data(), static_cast<int>(response.size()), 0);
+                return;
+            }
+
+
+            //link to index path
+            if (path == "/") 
+            {
+                path = "/index.html";
+            }
+
+            //Erstes slash abschneiden
+            fs::path file_path = fs::path("www") / path.substr(1);
+
+            if (fs::exists(file_path) && fs::is_regular_file(file_path))
+            {
+                std::ifstream file(file_path, std::ios::binary);
+                std::ostringstream ss;
+                ss << file.rdbuf();
+
+                body = ss.str();
+                response_code = "HTTP/1.1 200 OK\r\n";
+                log_info(std::string(first_line) + " -> 200 OK");
+            }
+            else
+            {
+                body = "<h1>404 - Seite nicht gefunden</h1>";
+                response_code = "HTTP/1.1 404 Not Found\r\n";
+                log_warn(std::string(first_line) + " -> 404 Not Found");
+            };
         };
 
-        std::string response = 
+        
+
+        response = 
         response_code +
         "Content-Type: text/html; charset=utf-8\r\n"
         "Content-Length: " + std::to_string(body.size()) + "\r\n"
@@ -184,7 +199,21 @@ int main()
 
 
     //thread pool -> erster parameter wie viele threads laufen können
-    ThreadPool pool(std::thread::hardware_concurrency(), handle_client);
+    /*
+    
+    struct lambda {
+        const Router& router;
+        ServerMetrics& metrics;
+
+        void operator()(Socket s) const {
+            handle_client(std::move(s), router, metrics);
+        }
+    };
+    
+    */
+    ThreadPool pool(std::thread::hardware_concurrency(), [&router, &metrics](Socket client_socket) {
+        handle_client(std::move(client_socket), router, metrics);
+    });
 
 
     while (g_running)

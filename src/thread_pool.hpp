@@ -37,6 +37,7 @@ class ThreadPool
                             //queue_mutex_ locken 
                             std::unique_lock<std::mutex> lock(queue_mutex_);
 
+                            //wait for new task and register thread-id (this)
                             condition_.wait(lock, [this] {
                                 return stop_ || !tasks_.empty();
                             });
@@ -78,6 +79,8 @@ class ThreadPool
                 //neue aufgabe anfügen
                 tasks_.push(std::move(client_socket));
             }
+
+            //einen thread wecken
             condition_.notify_one();
             return 1;
         }
