@@ -9,6 +9,7 @@ A lightweight, multithreaded HTTP/1.1 web server built from scratch in **Modern 
 * **Graceful Shutdown:** Clean handling of `SIGINT` (`Ctrl+C`) using `<csignal>` and `std::atomic<bool>`. Active HTTP responses finish sending before worker threads join (`join()`).
 * **Thread-Safe Structured Logging:** Lock-minimized console logger (`logger.hpp`) with severity levels (`INFO`, `WARN`, `ERROR`), worker thread IDs, and thread-safe timestamps (`localtime_s` / `localtime_r`) formatted outside the mutex critical section.
 * **Static File Serving:** Serves local files from the `www/` directory with proper HTTP status codes (`200 OK`, `404 Not Found`).
+* **Modular REST API & Lock-Free Metrics:** Hash-map-based `Router` (`O(1)` route lookup) decoupled from endpoint handlers in `src/api/`. Live telemetry (`uptime_seconds`, `active_connections`, `total_requests`) is tracked via `std::atomic` (`memory_order_relaxed`), `std::chrono::steady_clock`, and an RAII `ConnectionGuard`.
 * **Basics class**. Just a personal refresh for the C++ basics. 
 
 ## Project Structure
@@ -19,12 +20,23 @@ A lightweight, multithreaded HTTP/1.1 web server built from scratch in **Modern 
 │   ├── socket.hpp         # Move-only RAII wrapper for Windows Sockets
 │   ├── thread_pool.hpp    # Multithreaded worker pool using std::queue<Socket>
 │   ├── logger.hpp         # Thread-safe structured console logger
-│   └── basics.hpp         # Personal C++ refresh
+│   ├── router.hpp         # O(1) hash-map HTTP GET route dispatcher
+│   ├── metrics.hpp        # Lock-free atomic server telemetry & RAII ConnectionGuard
+│   ├── basics.hpp         # Personal C++ refresh
+│   └── api/
+│       └── status_api.hpp # Modular REST endpoints (/api/status, /api/health)
 ├── www/
 │   │── about.html         # Static web assets (pls respect my dead relationship to html/css lol)
 │   └── index.html         # Static web assets
 └── README.md
 ```
+
+## REST API Endpoints
+
+| Method | Endpoint | Description | Example Response |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/status` | Returns live server uptime, active connections, and total handled requests | `{"status":"online","uptime_seconds":42,"active_connections":1,"total_requests":15}` |
+| `GET` | `/api/health` | Lightweight health-check endpoint for monitoring and container probes | `{"healthy":true}` |
 
 ## Prerequisites
 
